@@ -1,7 +1,7 @@
 /*
  * Diary Page - Cuốn nhật ký cute 50 trang
  * Design: Realistic page flip animation with magic forest background
- * Features: Editable pages, server-synced save, realistic page flip
+ * Features: Editable pages, cloud-synced save via JSONBin.io, realistic page flip
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -12,6 +12,16 @@ import PixelMagicForest from '@/components/PixelMagicForest';
 
 const TOTAL_PAGES = 50;
 const STORAGE_KEY = 'pixel-diary-pages';
+
+// ===== JSONBin.io Config =====
+// Hướng dẫn lấy key:
+// 1. Đăng ký tại https://jsonbin.io (miễn phí)
+// 2. Vào Dashboard → API Keys → Copy X-Master-Key
+// 3. Tạo 1 bin mới: bấm "Create a Bin" → paste [] vào → Save → Copy Bin ID
+// 4. Điền vào 2 dòng dưới đây:
+const JSONBIN_API_KEY = '$2a$10$AOtFXxOagfM6ij0D86XWVemAVXzUXmpPUazL17CVMEd5P.F//LV5K'; // ← Thay bằng X-Master-Key của bạn
+const JSONBIN_BIN_ID = '69a96bf5d0ea881f40f16ebf'; // ← Thay bằng Bin ID của bạn
+// =====
 
 interface DiaryPage {
   id: number;
@@ -29,6 +39,42 @@ function getDefaultPages(): DiaryPage[] {
   }));
 }
 
+// ===== JSONBin.io API helpers =====
+async function loadFromCloud(): Promise<DiaryPage[] | null> {
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
+      headers: {
+        'X-Master-Key': JSONBIN_API_KEY,
+      },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const pages = data?.record;
+    if (Array.isArray(pages) && pages.length === TOTAL_PAGES) {
+      return pages;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveToCloud(pages: DiaryPage[]): Promise<boolean> {
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Master-Key': JSONBIN_API_KEY,
+      },
+      body: JSON.stringify(pages),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function Diary() {
   const [, navigate] = useLocation();
   const [pages, setPages] = useState<DiaryPage[]>(getDefaultPages);
@@ -41,56 +87,32 @@ export default function Diary() {
 
   const [isSaving, setIsSaving] = useState(false);
   const [loadingDiary, setLoadingDiary] = useState(true);
-  // Track whether data has been loaded from server successfully
-  // This prevents auto-save from overwriting server data with empty defaults
+  // Ngăn auto-save ghi đè dữ liệu trống lên cloud
   const [dataLoaded, setDataLoaded] = useState(false);
-  const [syncError, setSyncError] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
 
-  // Load from server API (fallback to localStorage)
+  // Load: Cloud → localStorage → defaults
   useEffect(() => {
-    const loadFromServer = async () => {
-      try {
-        const res = await fetch('/api/diary');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.pages) && data.pages.length === TOTAL_PAGES) {
-            setPages(data.pages);
-            // Also update localStorage cache with server data
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data.pages));
-            setDataLoaded(true);
-            setLoadingDiary(false);
-            return;
-          }
-          // Server responded but no data yet - this is a fresh diary
-          if (data.success && data.pages === null) {
-            // Check localStorage for any existing data
-            try {
-              const stored = localStorage.getItem(STORAGE_KEY);
-              if (stored) {
-                const parsed = JSON.parse(stored);
-                if (Array.isArray(parsed) && parsed.length === TOTAL_PAGES) {
-                  setPages(parsed);
-                  setDataLoaded(true);
-                  setLoadingDiary(false);
-                  return;
-                }
-              }
-            } catch { /* ignore */ }
-            // No data anywhere - use defaults
-            setDataLoaded(true);
-            setLoadingDiary(false);
-            return;
-          }
-        }
-      } catch { /* server unavailable, fallback */ }
+    const load = async () => {
+      // 1. Thử load từ cloud (JSONBin.io)
+      const cloudPages = await loadFromCloud();
+      if (cloudPages) {
+        setPages(cloudPages);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudPages));
+        setSyncStatus('synced');
+        setDataLoaded(true);
+        setLoadingDiary(false);
+        return;
+      }
 
-      // Fallback to localStorage
+      // 2. Fallback: localStorage
       try {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length === TOTAL_PAGES) {
             setPages(parsed);
+            setSyncStatus('error');
             setDataLoaded(true);
             setLoadingDiary(false);
             return;
@@ -98,89 +120,54 @@ export default function Diary() {
         }
       } catch { /* ignore */ }
 
-      // No data from server or localStorage - use defaults
+      // 3. Không có dữ liệu → dùng defaults
+      setSyncStatus('idle');
       setDataLoaded(true);
       setLoadingDiary(false);
     };
-    loadFromServer();
+    load();
   }, []);
 
-  // Auto-save to both localStorage and server on page change
-  // Only runs after data has been successfully loaded (prevents overwriting with empty defaults)
+  // Auto-save: chỉ chạy sau khi đã load xong dữ liệu
   useEffect(() => {
     if (loadingDiary || !dataLoaded) return;
     const timeout = setTimeout(() => {
-      // Save to localStorage as cache
+      // Luôn lưu localStorage
       localStorage.setItem(STORAGE_KEY, JSON.stringify(pages));
-      // Save to server for cross-device sync
-      fetch('/api/diary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pages }),
-      })
-        .then((res) => {
-          if (res.ok) {
-            setSyncError(false);
-          } else {
-            setSyncError(true);
-          }
-        })
-        .catch(() => {
-          setSyncError(true);
-        });
-    }, 1500);
+      // Lưu lên cloud
+      setSyncStatus('syncing');
+      saveToCloud(pages).then((ok) => {
+        setSyncStatus(ok ? 'synced' : 'error');
+      });
+    }, 2000);
     return () => clearTimeout(timeout);
   }, [pages, loadingDiary, dataLoaded]);
 
+  // Nút LƯU thủ công
   const savePages = useCallback(async () => {
     setIsSaving(true);
-    try {
-      // Save to localStorage
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(pages));
-      // Save to server
-      const res = await fetch('/api/diary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pages }),
-      });
-      if (res.ok) {
-        setSaved(true);
-        setSyncError(false);
-        setTimeout(() => setSaved(false), 2000);
-      } else {
-        setSyncError(true);
-        // Still mark as saved since localStorage worked
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
-      }
-    } catch {
-      setSyncError(true);
-      // Still mark as saved if localStorage worked
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } finally {
-      setIsSaving(false);
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(pages));
+    setSyncStatus('syncing');
+    const ok = await saveToCloud(pages);
+    setSyncStatus(ok ? 'synced' : 'error');
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+    setIsSaving(false);
   }, [pages]);
 
-  // Manual reload from server
-  const reloadFromServer = useCallback(async () => {
+  // Nút TẢI LẠI từ cloud
+  const reloadFromCloud = useCallback(async () => {
     setLoadingDiary(true);
-    try {
-      const res = await fetch('/api/diary');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.pages) && data.pages.length === TOTAL_PAGES) {
-          setPages(data.pages);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data.pages));
-          setSyncError(false);
-        }
-      }
-    } catch {
-      setSyncError(true);
-    } finally {
-      setLoadingDiary(false);
+    setSyncStatus('syncing');
+    const cloudPages = await loadFromCloud();
+    if (cloudPages) {
+      setPages(cloudPages);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudPages));
+      setSyncStatus('synced');
+    } else {
+      setSyncStatus('error');
     }
+    setLoadingDiary(false);
   }, []);
 
   const totalSpreads = Math.ceil(TOTAL_PAGES / 2);
@@ -245,6 +232,16 @@ export default function Diary() {
   const flipAngle = flipDirection === 'next'
     ? flipProgress * 180
     : flipProgress * 180;
+
+  // Sync status indicator
+  const syncIndicator = () => {
+    switch (syncStatus) {
+      case 'syncing': return <span className="text-xs text-yellow-400" title="Đang đồng bộ...">🔄</span>;
+      case 'synced': return <span className="text-xs text-green-400" title="Đã đồng bộ">✅</span>;
+      case 'error': return <span className="text-xs text-red-400" title="Lỗi đồng bộ - dữ liệu chỉ lưu local">⚠️</span>;
+      default: return null;
+    }
+  };
 
   // Page content renderer
   const renderPage = (pageIndex: number, side: 'left' | 'right') => {
@@ -345,18 +342,16 @@ export default function Diary() {
             <span className="pixel-font text-pink-400" style={{ fontSize: '0.6rem', textShadow: '0 0 8px #FF1493' }}>
               NHẬT KÝ 
             </span>
-            {syncError && (
-              <span className="text-xs text-yellow-400" title="Chưa đồng bộ được với server">⚠️</span>
-            )}
+            {syncIndicator()}
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Reload from server button */}
+            {/* Reload from cloud button */}
             <button
-              onClick={reloadFromServer}
+              onClick={reloadFromCloud}
               disabled={loadingDiary}
               className="flex items-center gap-1 px-3 py-2 rounded-lg text-sm transition-all hover:scale-105 disabled:opacity-50"
-              title="Tải lại từ server"
+              title="Tải lại từ cloud"
               style={{
                 background: 'rgba(10, 14, 39, 0.85)',
                 backdropFilter: 'blur(10px)',
