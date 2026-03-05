@@ -108,7 +108,7 @@ export default function Home() {
               className="text-cyan-300 text-sm md:text-base font-light tracking-wider"
               style={{ textShadow: '0 0 8px #00FFFF' }}
             >
-              ✨ Tặng Chi iuu  ✨
+              ✨ Tặng vợ iuu  ✨
             </p>
           </div>
         </header>
