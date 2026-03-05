@@ -1,0 +1,33 @@
+Hướng Dẫn Thay Nhạc và Ảnh
+🎵 Thay Nhạc
+Bước 1: Đặt các file nhạc (.mp3) vào thư mục client/public/
+Bước 2: Mở file client/public/playlist.json và sửa theo mẫu:
+JSON
+[
+  {
+    "id": "1",
+    "title": "Tên bài hát 1",
+    "artist": "Tên ca sĩ",
+    "path": "/tenbaihat1.mp3"
+  },
+  {
+    "id": "2",
+    "title": "Tên bài hát 2",
+    "artist": "Tên ca sĩ",
+    "path": "/tenbaihat2.mp3"
+  }
+]
+Lưu ý: path phải bắt đầu bằng / và trùng với tên file mp3 bạn đặt trong client/public/.
+🖼️ Thay Ảnh
+Mở file client/src/pages/Home.tsx, tìm phần Photo Grid (khoảng dòng 170-230), thay URL ảnh trong mảng:
+TSX
+{
+  url: 'https://link-anh-cua-ban.jpg',  // ← Thay URL ảnh ở đây
+  caption: 'Tên kỷ niệm',               // ← Thay tên caption
+  border: '#FF1493',
+  color: 'pink' as const,
+},
+Cách lấy URL ảnh:
+Cách 1: Upload ảnh lên một dịch vụ hosting ảnh (Imgur, Google Photos... ) rồi copy link
+Cách 2: Đặt ảnh vào client/public/ (ví dụ: anh1.jpg), rồi dùng path /anh1.jpg
+Nếu bạn muốn, bạn có thể gửi file nhạc và ảnh cho tôi, tôi sẽ thay giúp bạn luôn!
