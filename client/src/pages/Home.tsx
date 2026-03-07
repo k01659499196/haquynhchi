@@ -291,7 +291,7 @@ export default function Home() {
                   {showMessage && (
                     <TypewriterText
                       text="Nhân dịp ngày 8 tháng 3 a có món quà tinh thần nho nhỏ tặng Chi <3 chúc Chi nuôn xinh đẹp rạng ngời , lúc nào cũng tươi vui . Mong là mỗi ngày củ aChi sẽ luôn vui vẻ và bớt áp lực, đặc biệt nà cố gắng chăm chỉ 3 tháng còn lại để đạt kết quả thi THPT tốt nhất nha , iuuu Chii 💕"
-                      speed={20}
+                      speed={100}
                     />
                   )}
                 </div>
