@@ -237,13 +237,13 @@ export default function Home() {
                   },
                   {
                     url: '/anh3.jpg',
-                    caption: 'Wibu :))))',
+                    caption: 'Mọi thứ hoá điên với chồng ngày hôm nay :))))',
                     border: '#00FFFF',
                     color: 'cyan' as const,
                   },
                   {
                     url: '/anh4.jpg',
-                    caption: 'oi sòi oii',
+                    caption: 'oi sòi oii dth vaiii',
                     border: '#FFD700',
                     color: 'gold' as const,
                   },
@@ -290,8 +290,8 @@ export default function Home() {
                 <div className="text-pink-200 text-sm md:text-base leading-relaxed min-h-[80px]">
                   {showMessage && (
                     <TypewriterText
-                      text="Nhân dịp ngày 8 tháng 3 a có món quà tinh thần nho nhỏ tặng Chi <3 chúc Chi nuôn xinh đẹp rạng ngời , lúc nào cũng tươi vui , đặc biệt nà cố gắng chăm chỉ 3 tháng còn lại để đạt kết quả thi THPT tốt nhất nha , iuuu Chii 💕"
-                      speed={50}
+                      text="Nhân dịp ngày 8 tháng 3 a có món quà tinh thần nho nhỏ tặng Chi <3 chúc Chi nuôn xinh đẹp rạng ngời , lúc nào cũng tươi vui . Mong là mỗi ngày củ aChi sẽ luôn vui vẻ và bớt áp lực, đặc biệt nà cố gắng chăm chỉ 3 tháng còn lại để đạt kết quả thi THPT tốt nhất nha , iuuu Chii 💕"
+                      speed={20}
                     />
                   )}
                 </div>
